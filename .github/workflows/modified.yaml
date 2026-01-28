@@ -1,0 +1,59 @@
+name: package
+
+# CINTENT >> MANUAL_TRIGGER
+# on: [push]
+# permissions:
+#   id-token: write
+on: [repository_dispatch, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python:
+          # CINTENT >> REMOVE_MATRIX
+          # - "3.11"
+          - "3.12"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      # CINTENT >> INSERT_CINTENT
+      - uses: JavidDitty/setup-cintent@3e5b2faf83a2ad32c22a1cd0f86f5f20ea53a5ab
+      - name: Install dependencies
+        run: |
+          sudo apt-get install -y libicu-dev
+          python -m pip install --upgrade pip wheel pyicu
+          pip install -e ".[dev]"
+      - name: Generate data file
+        run: |
+          make generate
+      - name: Type checking
+        run: |
+          make typecheck
+      - name: Test with pytest
+        run: |
+          make test
+      - name: Build a distribution
+        if: matrix.python == '3.12'
+        run: |
+          python3 -m build --wheel
+
+      # CINTENT >> REMOVE_UPLOAD
+      # - name: Publish a Python distribution to PyPI
+      #   if: matrix.python == '3.12' && github.event_name == 'push' && startsWith(github.event.ref, 'refs/tags')
+      #   uses: pypa/gh-action-pypi-publish@release/v1
+      #   with:
+      #     skip-existing: true
+      #     verbose: true
+
+      # CINTENT >> INSERT_CINTENT
+      - name: Upload CIntent Artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ env.CINTENT_ARTIFACT_NAME }}
+          path: ${{ env.CINTENT_LOGS }}
